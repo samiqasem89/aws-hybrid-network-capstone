@@ -14,7 +14,15 @@ Dispatch staff at a fictional HVAC company needed to reach a private work-order 
 | Office Dispatch workstation → TCP 22 on the same AWS server | Connection timed out. **VyOS recorded five dropped packets.** |
 | Dispatch VLAN broadcast across the office switch trunk | **Nine matching tagged ARP requests** on the trunk and **zero matches** on the Field Staff link. |
 
-[Validation and troubleshooting](docs/validation.md) · [Terraform and routing decisions](docs/design.md)
+[Validation and troubleshooting](docs/validation.md) · [Terraform and routing decisions](docs/design.md) · [Standalone Terraform example](examples/private-app-network/)
+
+## Lab screenshots
+
+**Dispatch → private AWS page over WireGuard**  
+![Dispatch receives HTTP 200 from the private work-order server](docs/evidence/dispatch-http-200.jpg)
+
+**Restricted EC2 client → same private AWS page**  
+![Restricted EC2 client times out connecting to the work-order server](docs/evidence/restricted-client-timeout.jpg)
 
 ## Architecture
 
