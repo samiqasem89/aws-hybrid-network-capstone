@@ -1,37 +1,38 @@
 # Hybrid AWS Network for an HVAC Service Company
 
-Dispatch staff at a fictional HVAC company needed to reach a private work-order page in AWS. I built a lab that connects a segmented office network to AWS and limits which users can reach the page.
+Dispatch staff at a fictional HVAC company needed to reach a private work-order page from the office. I built a segmented office network in GNS3 and connected it to AWS through a routed WireGuard tunnel.
 
-**Stack:** AWS VPC and EC2, Terraform, GNS3, VyOS, WireGuard
-**Scope:** WGU capstone portfolio case study using sample work orders
+**Stack:** AWS VPC and EC2, Terraform, GNS3, VyOS, WireGuard, Wireshark  
+**Scope:** WGU capstone lab using synthetic work orders
+
+## What I verified
+
+| Test | Observed result |
+|---|---|
+| Office Dispatch workstation → private AWS work-order page over WireGuard | **HTTP 200** |
+| Authorized and restricted EC2 clients on the same subnet → same work-order page | **HTTP 200** for the authorized client. The restricted client timed out. |
+| Office Dispatch workstation → TCP 22 on the same AWS server | Connection timed out. **VyOS recorded five dropped packets.** |
+| Dispatch VLAN broadcast across the office switch trunk | **Nine matching tagged ARP requests** on the trunk and **zero matches** on the Field Staff link. |
+
+[Validation and troubleshooting](docs/validation.md) · [Terraform and routing decisions](docs/design.md)
 
 ## Architecture
 
 ```mermaid
 flowchart TD
-    subgraph Office["Office network in GNS3"]
+    subgraph Office["GNS3 office"]
         D["Dispatch VLAN"] --> V["VyOS router"]
         F["Field Staff VLAN"] --> V
         S["Shared Services VLAN"] --> V
     end
     subgraph AWS["AWS VPC"]
-        G["EC2 VPN gateway · public edge subnet"] --> A["EC2 work-order page · private app subnet"]
-        C["Cloud test clients · test subnet"] --> A
+        G["EC2 VPN gateway · public edge subnet"] --> A["Work-order server · private app subnet"]
+        C["Authorized EC2 test client"] --> A
+        R["Restricted EC2 test client"] -. blocked .-> A
     end
-    V <-->|WireGuard tunnel| G
+    V <-->|WireGuard| G
 ```
 
-The office uses two switches linked by an 802.1Q trunk. VyOS routes between departmental VLANs and applies access rules. An EC2 instance in the public edge subnet terminates WireGuard. The work-order server has no public IP, and its subnet has no default internet route. Dedicated cloud test clients let me check AWS security-group behavior independently of the office VPN.
+Two office switches carry Dispatch traffic over an 802.1Q trunk. VyOS routes between VLANs and enforces office access rules. Terraform defines the AWS subnets, route tables, EC2 instances, and security groups. The application server has no public IP or default internet route. The AWS test clients check security-group behavior independently of the WireGuard tunnel.
 
-## What I built
-
-- Segmented office traffic into Dispatch, Field Staff, and Shared Services VLANs.
-- Defined the VPC, subnets, route tables, EC2 instances, and security groups in Terraform.
-- Configured a routed site-to-site WireGuard tunnel between VyOS and an EC2 gateway.
-- Restricted work-order page access to Dispatch traffic and an explicitly authorized cloud test client.
-
-## How I checked the design
-
-I separated three questions: Is the tunnel up? Can an authorized client reach the app? Does the app stay unreachable from a restricted client? Each tests a different part of the design. See the [validation matrix and troubleshooting notes](docs/validation.md).
-
-The lab uses a single Availability Zone and one VPN gateway. The work-order page uses HTTP with synthetic data. A production version would need HTTPS, application authentication, monitoring, and a plan for gateway failure.
+The lab uses one Availability Zone and one VPN gateway. The work-order page serves sample data over HTTP. For production, I would add HTTPS, application authentication, monitoring, and a gateway failover design.
